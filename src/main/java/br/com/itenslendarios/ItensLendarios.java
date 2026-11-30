@@ -12,13 +12,13 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Trident;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
-import org.bukkit.event.entity.EntityPickupItemEvent;
 import org.bukkit.event.entity.ItemDespawnEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
-import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemDamageEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
@@ -47,18 +47,20 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
     private final Set<UUID> penaAtiva = new HashSet<>();
     private final Set<UUID> invisibilidadeDoPlugin = new HashSet<>();
 
-    // Guarda o instante em que o jogador poderá usar o Corno novamente.
     private final Map<UUID, Long> cooldownCorno = new HashMap<>();
+    private final Map<UUID, Long> invisibilidadeSuspensaAte = new HashMap<>();
 
-    private static final long TEMPO_CORNO = 10000L;
+    private static final long TEMPO_CORNO = 5000L;
 
     @Override
     public void onEnable() {
+
         itemKey = new NamespacedKey(this, "item_lendario");
 
         getServer().getPluginManager().registerEvents(this, this);
 
         if (getCommand("itenslendarios") != null) {
+
             getCommand("itenslendarios").setExecutor((sender, command, label, args) -> {
 
                 if (!sender.hasPermission("itenslendarios.admin")) {
@@ -74,6 +76,7 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
                 Player alvo;
 
                 if (args.length == 2) {
+
                     alvo = Bukkit.getPlayerExact(args[1]);
 
                     if (alvo == null) {
@@ -82,24 +85,36 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
                     }
 
                 } else if (sender instanceof Player p) {
+
                     alvo = p;
 
                 } else {
+
                     sender.sendMessage("§cInforme um jogador.");
                     return true;
                 }
 
                 ItemStack item = switch (args[0].toLowerCase()) {
+
                     case "tridente", "z" -> criarTridente();
+
                     case "corno", "x" -> criarItem(
-                            Material.GOAT_HORN, "§6Corno X", "corno_x");
+                            Material.GOAT_HORN,
+                            "§6Corno X",
+                            "corno_x"
+                    );
+
                     case "pena", "w" -> criarItem(
-                            Material.FEATHER, "§bPena W", "pena_w");
+                            Material.FEATHER,
+                            "§bPena W",
+                            "pena_w"
+                    );
+
                     default -> null;
                 };
 
                 if (item == null) {
-                    sender.sendMessage("§cItem inválido.");
+                    sender.sendMessage("§cItem inválido. Use tridente, corno ou pena.");
                     return true;
                 }
 
@@ -107,14 +122,19 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
                         alvo.getWorld().dropItemNaturally(alvo.getLocation(), left));
 
                 sender.sendMessage("§aItem entregue para " + alvo.getName() + ".");
+
                 return true;
             });
         }
 
         Bukkit.getScheduler().runTaskTimer(
-                this, this::atualizarPenas, 1L, 5L);
+                this,
+                this::atualizarPenas,
+                1L,
+                5L
+        );
 
-        getLogger().info("ITENS LENDARIOS - VERSAO DE TESTE 4 CARREGADA!");
+        getLogger().info("ITENS LENDARIOS - VERSAO DE TESTE 5 CARREGADA!");
     }
 
     @Override
@@ -122,6 +142,7 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
 
         for (Player viewer : Bukkit.getOnlinePlayers()) {
             for (Player target : Bukkit.getOnlinePlayers()) {
+
                 if (!viewer.equals(target)) {
                     restaurarEquipamentos(viewer, target);
                 }
@@ -129,6 +150,7 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
         }
 
         for (UUID uuid : invisibilidadeDoPlugin) {
+
             Player player = Bukkit.getPlayer(uuid);
 
             if (player != null) {
@@ -138,6 +160,7 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
 
         penaAtiva.clear();
         invisibilidadeDoPlugin.clear();
+        invisibilidadeSuspensaAte.clear();
         cooldownCorno.clear();
     }
 
@@ -146,38 +169,49 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
     // =====================================================
 
     private ItemStack criarItem(Material material, String nome, String id) {
+
         ItemStack stack = new ItemStack(material);
+
         ItemMeta meta = stack.getItemMeta();
 
         meta.setDisplayName(nome);
 
         meta.getPersistentDataContainer().set(
-                itemKey, PersistentDataType.STRING, id);
+                itemKey,
+                PersistentDataType.STRING,
+                id
+        );
 
         stack.setItemMeta(meta);
+
         return stack;
     }
 
     private ItemStack criarTridente() {
+
         ItemStack stack = criarItem(
-                Material.TRIDENT, "§cTridente Z", "tridente_z");
+                Material.TRIDENT,
+                "§cTridente Z",
+                "tridente_z"
+        );
 
         ItemMeta meta = stack.getItemMeta();
 
         meta.addEnchant(Enchantment.IMPALING, 6, true);
         meta.addEnchant(Enchantment.LOYALTY, 6, true);
         meta.addEnchant(Enchantment.CHANNELING, 1, true);
-        meta.addEnchant(Enchantment.UNBREAKING, 6, true);
+        meta.addEnchant(Enchantment.UNBREAKING, 255, true);
         meta.addEnchant(Enchantment.MENDING, 1, true);
 
-        // Impede que o item perca durabilidade.
         meta.setUnbreakable(true);
 
         stack.setItemMeta(meta);
+
         return stack;
     }
 
     private String id(ItemStack stack) {
+
         if (stack == null || !stack.hasItemMeta()) {
             return null;
         }
@@ -199,37 +233,71 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
 
         for (Player player : Bukkit.getOnlinePlayers()) {
 
+            UUID uuid = player.getUniqueId();
+
             boolean ativa =
                     eh(player.getInventory().getItemInMainHand(), "pena_w")
                     || eh(player.getInventory().getItemInOffHand(), "pena_w");
 
             if (ativa) {
 
-                penaAtiva.add(player.getUniqueId());
+                penaAtiva.add(uuid);
 
-                // Só assume o controle do efeito se o plugin o aplicar.
-                if (!player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
-                    player.addPotionEffect(new PotionEffect(
-                            PotionEffectType.INVISIBILITY,
-                            30, 0, false, false, false));
+                Long suspensaAte = invisibilidadeSuspensaAte.get(uuid);
 
-                    invisibilidadeDoPlugin.add(player.getUniqueId());
+                // Mantém o jogador visível durante o segundo de revelação.
+                if (suspensaAte != null
+                        && System.currentTimeMillis() < suspensaAte) {
+
+                    if (invisibilidadeDoPlugin.remove(uuid)) {
+                        player.removePotionEffect(PotionEffectType.INVISIBILITY);
+                    }
+
+                    for (Player viewer : Bukkit.getOnlinePlayers()) {
+
+                        if (!viewer.equals(player)) {
+                            restaurarEquipamentos(viewer, player);
+                        }
+                    }
+
+                    continue;
                 }
 
-                // Oculta apenas os equipamentos, não a entidade.
+                // O tempo de revelação terminou.
+                invisibilidadeSuspensaAte.remove(uuid);
+
+                if (!player.hasPotionEffect(PotionEffectType.INVISIBILITY)) {
+
+                    player.addPotionEffect(new PotionEffect(
+                            PotionEffectType.INVISIBILITY,
+                            30,
+                            0,
+                            false,
+                            false,
+                            false
+                    ));
+
+                    invisibilidadeDoPlugin.add(uuid);
+                }
+
+                // Oculta somente os equipamentos.
                 for (Player viewer : Bukkit.getOnlinePlayers()) {
+
                     if (!viewer.equals(player)) {
                         esconderEquipamentos(viewer, player);
                     }
                 }
 
-            } else if (penaAtiva.remove(player.getUniqueId())) {
+            } else if (penaAtiva.remove(uuid)) {
 
-                if (invisibilidadeDoPlugin.remove(player.getUniqueId())) {
+                invisibilidadeSuspensaAte.remove(uuid);
+
+                if (invisibilidadeDoPlugin.remove(uuid)) {
                     player.removePotionEffect(PotionEffectType.INVISIBILITY);
                 }
 
                 for (Player viewer : Bukkit.getOnlinePlayers()) {
+
                     if (!viewer.equals(player)) {
                         restaurarEquipamentos(viewer, player);
                     }
@@ -253,28 +321,67 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
     private void restaurarEquipamentos(Player viewer, Player target) {
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.HAND,
-                target.getInventory().getItemInMainHand());
+                target,
+                EquipmentSlot.HAND,
+                target.getInventory().getItemInMainHand()
+        );
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.OFF_HAND,
-                target.getInventory().getItemInOffHand());
+                target,
+                EquipmentSlot.OFF_HAND,
+                target.getInventory().getItemInOffHand()
+        );
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.HEAD,
-                target.getInventory().getHelmet());
+                target,
+                EquipmentSlot.HEAD,
+                target.getInventory().getHelmet()
+        );
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.CHEST,
-                target.getInventory().getChestplate());
+                target,
+                EquipmentSlot.CHEST,
+                target.getInventory().getChestplate()
+        );
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.LEGS,
-                target.getInventory().getLeggings());
+                target,
+                EquipmentSlot.LEGS,
+                target.getInventory().getLeggings()
+        );
 
         viewer.sendEquipmentChange(
-                target, EquipmentSlot.FEET,
-                target.getInventory().getBoots());
+                target,
+                EquipmentSlot.FEET,
+                target.getInventory().getBoots()
+        );
+    }
+
+    // Revela o jogador por um segundo quando ele recebe dano.
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void aoReceberDano(EntityDamageEvent event) {
+
+        if (!(event.getEntity() instanceof Player player)) return;
+
+        UUID uuid = player.getUniqueId();
+
+        if (!penaAtiva.contains(uuid)) return;
+
+        invisibilidadeSuspensaAte.put(
+                uuid,
+                System.currentTimeMillis() + 1000L
+        );
+
+        if (invisibilidadeDoPlugin.remove(uuid)) {
+            player.removePotionEffect(PotionEffectType.INVISIBILITY);
+        }
+
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+
+            if (!viewer.equals(player)) {
+                restaurarEquipamentos(viewer, player);
+            }
+        }
     }
 
     // =====================================================
@@ -282,9 +389,10 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
     // =====================================================
 
     @EventHandler
-    public void aoArremessar(org.bukkit.event.entity.ProjectileLaunchEvent event) {
+    public void aoArremessar(ProjectileLaunchEvent event) {
 
         if (!(event.getEntity() instanceof Trident trident)) return;
+
         if (!(trident.getShooter() instanceof Player player)) return;
 
         ItemStack mao = player.getInventory().getItemInMainHand();
@@ -296,9 +404,11 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
         if (!eh(mao, "tridente_z")) return;
 
         trident.getPersistentDataContainer().set(
-                itemKey, PersistentDataType.STRING, "tridente_z");
+                itemKey,
+                PersistentDataType.STRING,
+                "tridente_z"
+        );
 
-        // Permite atravessar até seis entidades, se suportado pelo servidor.
         trident.setPierceLevel(6);
         trident.setLoyaltyLevel(6);
     }
@@ -318,16 +428,27 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
 
             target.addPotionEffect(new PotionEffect(
                     PotionEffectType.BLINDNESS,
-                    100, 0, false, false, true));
+                    100,
+                    0,
+                    false,
+                    false,
+                    true
+            ));
 
             target.addPotionEffect(new PotionEffect(
                     PotionEffectType.SLOWNESS,
-                    100, 0, false, false, true));
+                    100,
+                    4,
+                    false,
+                    false,
+                    true
+            ));
         }
     }
 
     @EventHandler
     public void protegerDurabilidade(PlayerItemDamageEvent event) {
+
         if (eh(event.getItem(), "tridente_z")) {
             event.setCancelled(true);
         }
@@ -349,33 +470,36 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
         event.setCancelled(true);
 
         Player user = event.getPlayer();
+
         UUID uuid = user.getUniqueId();
 
         long agora = System.currentTimeMillis();
 
-        // VERIFICA O COOLDOWN ANTES DE EXECUTAR O EFEITO.
+        // Verifica o cooldown antes de executar o efeito.
         Long liberadoEm = cooldownCorno.get(uuid);
 
         if (liberadoEm != null && agora < liberadoEm) {
 
             long restante = liberadoEm - agora;
+
             int ticksRestantes = (int) Math.ceil(restante / 50.0);
 
-            // Atualiza apenas com o tempo restante, nunca com 200 ticks.
             user.setCooldown(Material.GOAT_HORN, ticksRestantes);
 
             return;
         }
 
-        // Só inicia o cooldown quando o uso é aceito.
+        // Inicia o cooldown de cinco segundos.
         cooldownCorno.put(uuid, agora + TEMPO_CORNO);
-        user.setCooldown(Material.GOAT_HORN, 200);
+
+        user.setCooldown(Material.GOAT_HORN, 100);
 
         Vector direction = user.getLocation().getDirection().normalize();
 
         for (Entity entity : user.getNearbyEntities(15, 15, 15)) {
 
             if (!(entity instanceof LivingEntity target)) continue;
+
             if (target.equals(user)) continue;
 
             Vector away = target.getLocation().toVector()
@@ -388,19 +512,27 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
                         : away.normalize();
 
                 target.setVelocity(
-                        push.multiply(2.0).setY(0.65));
+                        push.multiply(2.0).setY(0.65)
+                );
             }
         }
 
         user.getWorld().playSound(
                 user.getLocation(),
                 Sound.ITEM_GOAT_HORN_SOUND_0,
-                1.5f, 0.8f);
+                1.5f,
+                0.8f
+        );
 
         user.getWorld().spawnParticle(
                 Particle.GUST,
                 user.getLocation().add(0, 1, 0),
-                30, 2, 1, 2, 0.15);
+                30,
+                2,
+                1,
+                2,
+                0.15
+        );
     }
 
     // =====================================================
@@ -461,10 +593,12 @@ public final class ItensLendarios extends JavaPlugin implements Listener {
 
     @EventHandler
     public void aoSair(PlayerQuitEvent event) {
+
         UUID uuid = event.getPlayer().getUniqueId();
 
         penaAtiva.remove(uuid);
         invisibilidadeDoPlugin.remove(uuid);
+        invisibilidadeSuspensaAte.remove(uuid);
         cooldownCorno.remove(uuid);
     }
 }
